@@ -1,0 +1,4 @@
+# Per-subject onset corrections for `fep-kf fmri-regressors`, in seconds, added to the global shift.
+# One line per subject: <id> <shift>   (whitespace-separated; lines starting with # are ignored)
+#
+# <id>	-2.5

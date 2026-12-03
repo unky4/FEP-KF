@@ -1,0 +1,80 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fep-kf"
+version = "1.0.0"
+description = "Free-energy Kalman-filter model of learning, choice and reaction times (hierarchical Bayesian, JAX/NumPyro)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+authors = [{ name = "Szabolcs B. Suveges" }]
+keywords = [
+    "computational psychiatry",
+    "schizophrenia",
+    "free energy principle",
+    "active inference",
+    "Kalman filter",
+    "reinforcement learning",
+    "multi-armed bandit",
+    "hierarchical Bayesian model",
+    "fMRI",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Medical Science Apps.",
+]
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "pandas>=2.2",
+    "matplotlib>=3.7",
+    "jax>=0.4.20",
+    "numpyro>=0.13",
+    "arviz>=0.17",
+    "xarray>=2023.1",
+    "h5netcdf>=1.1",
+]
+
+[project.optional-dependencies]
+# SPM25 itself is installed separately through spm-python (see README).
+fmri = ["nibabel>=5.0", "nilearn>=0.10", "Pillow>=10.0"]
+dev = ["pytest>=7.4", "pytest-cov>=4.1", "ruff>=0.5", "pre-commit>=3.5"]
+
+[project.scripts]
+fep-kf = "fep_kf.cli:main"
+
+[project.urls]
+# Add the paper DOI once available.
+Repository = "https://github.com/unky4/FEP-KF"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+# ------------------------------------------------------------------------------------------------
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "NPY", "SIM", "C4"]
+ignore = [
+    "E731",  # small lambdas are clearer in a few numerical helpers
+    "B905",  # zip(strict=...) not needed where lengths are equal by construction
+    "UP035", # keep typing.Sequence imports for readability
+    "C408",  # dict(key=value) is fine for record rows
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["fep_kf"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+filterwarnings = ["ignore::DeprecationWarning"]

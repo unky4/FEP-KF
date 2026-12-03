@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite the paper below."
+title: "FEP-KF: free-energy Kalman-filter model of learning, choice and reaction times"
+type: software
+version: 1.0.0
+license: MIT
+authors:
+  - family-names: "Suveges"
+    given-names: "Szabolcs B."
+preferred-citation:
+  type: article
+  title: "Too little doubt: uncertainty about unchosen options in schizophrenia"
+  authors:
+    - family-names: "Suveges"
+      given-names: "Szabolcs B."
+    - family-names: "Feile"
+      given-names: "M."
+    - family-names: "Gilbertson"
+      given-names: "T."
+    - family-names: "Steele"
+      given-names: "J. D."
+  year: 2026
+  journal: "Psychological Medicine"
+  status: submitted

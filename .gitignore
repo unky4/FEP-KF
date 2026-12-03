@@ -1,0 +1,33 @@
+# Participant data and outputs are never committed
+/data/
+/results/
+*.nii
+*.nii.gz
+*.nc
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Editors / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Logs
+*.log
+
+# Local, subject-specific settings (templates: configs/*.example.*)
+configs/fmri_preprocess_overrides.tsv
+configs/onset_corrections.tsv
+configs/local.mk

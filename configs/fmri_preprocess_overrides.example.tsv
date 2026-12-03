@@ -1,0 +1,8 @@
+# Per-subject options for `fep-kf fmri-preprocess`, used by scripts/run_fmri_preprocess.sh.
+# One line per subject: <id> <options...>   (whitespace-separated; lines starting with # are ignored)
+#
+# Procedure: preprocess everyone, inspect `fep-kf fmri-qc <ids>`, build the EPI template from the
+# subjects that pass (`fep-kf fmri-epi-template --exclude <failed ids>`), then list the failed
+# subjects here, delete their preproc folders and run the script again.
+#
+# <id>	--flipz --com --prealign results/fmri/preproc/epi_template.nii
