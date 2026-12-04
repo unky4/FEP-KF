@@ -46,21 +46,41 @@ The package has two parts:
 
 ## The model
 
-On every trial each option *a* has an expected value $V_a$ and an uncertainty $\sigma_a$; the
-environment has a learned volatility $\sigma_w$.
+The notation follows the paper's Supplementary "Model equations" (Eqs. S1-S5). For each option *i*,
+every participant holds an expected value $m_i$ and an uncertainty $s_i^2$ (the variance of the
+belief about that value). They also hold one volatility estimate $\sigma_w^2$, which says how
+variable outcomes are. Outcomes $o$ are divided by the largest outcome in the data, so they lie
+between 0 and 1. The reward scaling $\phi$ converts them into the participant's own units.
 
-| Component | Equation |
+**Starting values:** $m_i = \phi/2$ and $s_i = \sigma_w = 0.04\,\phi$ for every option.
+
+On each trial $t$ the participant chooses option $c$. The steps below run in this order. Each step
+uses the quantities as already updated by the steps before it. So $K_t$ and $w$ use the new
+$\sigma_w^2$.
+
+| Step | Equation |
 |---|---|
-| Epistemic value | $G_a = \log\left(1 + \sigma_a^2 / \sigma_w^2\right)$ |
-| Choice | $P(a) = \mathrm{softmax}_a\left(\beta_v V_a + \beta_e G_a\right)$ |
-| Reaction time | $RT = \tau \cdot RT_{\min} + \mathrm{Wald}\left(\gamma_\mu e^{\sum_a P_a V_a},\ \gamma_\lambda \left(1 + \gamma_e \sum_a P_a G_a\right)\right)$ |
-| Prediction error | $\delta = \phi r - V_c$ |
-| Volatility | $\sigma_w^2 \leftarrow (1-\eta)\sigma_w^2 + \eta\delta^2$ |
-| Chosen option (Kalman) | $K = \sigma_c^2 / (\sigma_c^2 + \sigma_w^2)$, $V_c \leftarrow V_c + K\delta$, $\sigma_c^2 \leftarrow (1-K)\sigma_c^2$ |
-| Unchosen options | $V_u \leftarrow (1-d)V_u + d\,\phi/2$, $\sigma_u^2 \leftarrow (1-d)\sigma_u^2 + d_\sigma \sigma_w^2$, with $d = 1 - e^{-d_v\sigma_w^2}$ |
+| S1 Choice | $P(c_t = i) = \mathrm{softmax}_i\left(\beta_v m_i + \beta_e e_i\right)$, epistemic value $e_i = \log\left(1 + s_i^2/\sigma_w^2\right)$ |
+| S2 Prediction error, volatility | $\delta_t = \phi o_t - m_c$, $\sigma_w^2 \leftarrow (1-\eta)\sigma_w^2 + \eta\delta_t^2$ |
+| S3 Chosen option (Kalman) | $K_t = s_c^2 / (s_c^2 + \sigma_w^2)$, $m_c \leftarrow m_c + K_t\delta_t$, $s_c^2 \leftarrow (1-K_t)s_c^2$ |
+| S4 Unchosen options $j \ne c$ | $w = 1 - e^{-d_v\sigma_w^2}$, $m_j \leftarrow (1-w)m_j + w\,\phi/2$, $s_j^2 \leftarrow (1-w)s_j^2 + d_\sigma\sigma_w^2$ |
+| S5 Reaction time | $RT_t = \tau\,RT_{\min} + D_t$, $D_t \sim \mathrm{Wald}(\mu_t, \lambda_t)$, $\mu_t = \gamma_\mu \exp\left(\sum_i p_i m_i\right)$, $\lambda_t = \gamma_\lambda\left(1 + \gamma_e \sum_i p_i e_i\right)$ |
 
-On missed trials no belief changes. Outcomes $r$ are divided by the largest outcome in the data, so
-that they lie between 0 and 1.
+**Notes on the equations:**
+
+- **S4, the decay weight.** $w$ can also be written $w = \mathrm{sigmoid}\left(\mathrm{softplus}^{-1}(d_v\sigma_w^2)\right)$,
+  with $\mathrm{softplus}^{-1}(x) = \log(e^x - 1)$. The code computes it this way. The two forms are
+  identical.
+- **S4, the uncertainty term.** The added uncertainty $d_\sigma\sigma_w^2$ is not multiplied by $w$.
+  The $(1-w)$ factor therefore makes the uncertainty of an unchosen option level off at
+  $d_\sigma\sigma_w^2/w$ instead of growing without limit.
+- **S5, reaction time.**
+  - $p_i$ are the choice probabilities from S1, and $RT_{\min}$ is that participant's fastest valid
+    reaction time.
+  - $\mu_t$ and $\lambda_t$ are the mean and the shape of the decision time $D_t$.
+  - A larger shape means less variable decision times.
+- **Missed trials** change no belief.
+- **Model units.** All quantities are in the participant's units (outcome × φ).
 
 ### Parameters
 
@@ -75,7 +95,7 @@ Every participant has their own value of each parameter (Supplementary Table 1 o
 | Reward scaling | φ | `reward_scaling` | Converts outcomes (scaled to 0-1) into the person's own units | > 0 | Hypothesis (as β<sub>v</sub>φ) |
 | Value decay | d<sub>v</sub> | `value_decay` | How fast the value of an unchosen option returns to a neutral level | > 0 | Not tested |
 | Reaction-time scale | γ<sub>μ</sub> | `response_caution` | Typical reaction time (mean of the decision time) | > 0 | Measurement |
-| Reaction-time noise | γ<sub>λ</sub> | `epistemic_precision` | Variability of reaction times (shape of the decision time) | > 0 | Measurement |
+| Reaction-time noise | γ<sub>λ</sub> | `epistemic_precision` | Variability of reaction times: scales the shape of the decision time (higher = less variable) | > 0 | Measurement |
 | Reaction-time epistemic effect | γ<sub>e</sub> | `epistemic_drift` | How the information to be gained changes that variability | > 0 | Measurement |
 | Non-decision time | τ | `non_decision_time` | Time for perception and movement, as a fraction of the fastest valid RT | 0-1 | Measurement |
 
@@ -84,9 +104,15 @@ Priors, transforms and descriptions are defined in one place,
 [`model/parameters.py`](src/fep_kf/model/parameters.py).
 
 **Hierarchy.** Every parameter θ, on an unconstrained scale:
-$\theta_i = \mu + b_{\text{patients}}\,[\text{patient}_i] + s\,z_i$, $z_i \sim \mathcal{N}(0,1)$, shared by all
-tasks of a fit. Parameters can also get a task term when two task versions are fitted together (in
-the paper γ<sub>λ</sub>, decided by a pre-modelling RT check). In a fit (`fit.nc`), parameter
+$\theta_i = \mu + b_{\text{patients}}\,[\text{patient}_i] + \mathrm{sd}\cdot z_i \;(+\; b_{\text{task}}\,c_{\text{task}})$,
+$z_i \sim \mathcal{N}(0,1)$. The parameter used by the model is then softplus(θ<sub>i</sub>) or
+logistic(θ<sub>i</sub>).
+
+- The group-level terms μ, b<sub>patients</sub> and sd are shared by all tasks of a fit.
+- The task term is optional, and is only used when two task versions are fitted together.
+  - Its code is $c_{\text{task}} = -\tfrac12$ for the first task and $+\tfrac12$ for the second, so μ
+    is the average over the two tasks.
+  - In the paper only γ<sub>λ</sub> has a task term. This was decided by a pre-modelling RT check. In a fit (`fit.nc`), parameter
 `<name>` has the sites `<name>_mu` (population mean), `<name>_b_patients` (patient - control
 difference), `<name>_sd` (between-participant SD), `<name>_z_<task>` (standardised deviations) and
 `<name>_<task>` (participant values on the natural scale).

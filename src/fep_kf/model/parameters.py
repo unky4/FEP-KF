@@ -60,7 +60,7 @@ NUISANCE: dict[str, Prior] = {
     ),
     "epistemic_precision": Prior(
         -1.0, 1.0, 1.0, "softplus", "gamma_lambda", r"$\gamma_\lambda$", "Reaction-time noise",
-        "Variability of reaction times (scales the shape of the decision-time distribution)", "measurement",
+        "Variability of reaction times (scales the decision-time shape; higher = less variable)", "measurement",
     ),
     "epistemic_drift": Prior(
         0.54, 1.0, 1.0, "softplus", "gamma_e", r"$\gamma_e$", "Reaction-time epistemic effect",

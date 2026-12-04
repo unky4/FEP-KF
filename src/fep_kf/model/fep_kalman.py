@@ -1,18 +1,19 @@
 """FEP-Kalman learning, choice and reaction-time model for one task (all subjects at once).
 
-Equations::
+Equations (notation of the paper's Supplementary Eqs. S1-S5), applied in this order on each trial::
 
-    epistemic value   G_a   = log(1 + sigma_a^2 / sigma_w^2)
-    choice            P     = softmax(beta_v * V + beta_e * G)
-    reaction time     RT    = tau * RT_min + Wald(mean = gamma_mu * exp(sum P V),
-                                                  shape = gamma_lambda * (1 + gamma_e * sum P G))
-    prediction error  delta = phi * r - V_c
-    volatility        sigma_w^2 <- (1 - eta) sigma_w^2 + eta * delta^2
-    Kalman gain       K     = sigma_c^2 / (sigma_c^2 + sigma_w^2)
-    chosen option     V_c   <- V_c + K delta,   sigma_c^2 <- (1 - K) sigma_c^2
-    unchosen options  V_u   <- (1 - d) V_u + d * phi / 2
-                      sigma_u^2 <- (1 - d) sigma_u^2 + d_sigma * sigma_w^2
-                      with d = 1 - exp(-d_v sigma_w^2)
+    start             m_i = phi / 2,   s_i = sigma_w = 0.04 phi
+    S1 choice         P(c = i) = softmax_i(beta_v m_i + beta_e e_i),   e_i = log(1 + s_i^2 / sigma_w^2)
+    S2 volatility     delta = phi o - m_c,   sigma_w^2 <- (1 - eta) sigma_w^2 + eta delta^2
+    S3 chosen option  K = s_c^2 / (s_c^2 + sigma_w^2),   m_c <- m_c + K delta,   s_c^2 <- (1 - K) s_c^2
+    S4 unchosen j     w = 1 - exp(-d_v sigma_w^2)   (= sigmoid(softplus^-1(d_v sigma_w^2)))
+                      m_j <- (1 - w) m_j + w phi / 2,   s_j^2 <- (1 - w) s_j^2 + d_sigma sigma_w^2
+    S5 reaction time  RT = tau RT_min + D,   D ~ Wald(mean = gamma_mu exp(sum_i p_i m_i),
+                                                      shape = gamma_lambda (1 + gamma_e sum_i p_i e_i))
+
+K and w use the volatility already updated in S2. p_i are the choice probabilities of S1 and RT_min
+is the participant's fastest valid RT. In the code, m = ``values``, s = ``unc`` (an SD),
+sigma_w = ``vol`` (an SD), w = ``decay``.
 
 Implementation details:
 
@@ -105,8 +106,8 @@ def run_task(params: Mapping[str, jnp.ndarray], data: TaskData, key=None) -> dic
         values = values.at[s_idx, choice].set(values[s_idx, choice] + v * gain * pe)
         unc = unc.at[s_idx, choice].set(v * jnp.sqrt((1 - gain) * unc_c**2) + (1 - v) * unc_c)
 
-        # Learning: decay of unchosen options (valid trials only);
-        # sigmoid(log(exp(x) - 1)) == 1 - exp(-x).
+        # Learning: unchosen options (valid trials only). Weight w of Eq. S4:
+        # sigmoid(softplus^-1(x)) = sigmoid(log(exp(x) - 1)) == 1 - exp(-x).
         decay = jax.nn.sigmoid(jnp.log(jnp.exp(p["value_decay"] * vol**2 + 1e-6) - 1))
         m = v[:, None] * (jnp.arange(n_opt)[None, :] != choice[:, None])
         values = m * ((1 - decay[:, None]) * values + decay[:, None] * phi[:, None] * INITIAL_VALUE) + (1 - m) * values
